@@ -19,6 +19,9 @@ public record ClientRequest(
         @Size(min = 6, message = "Senha deve ter no mínimo 6 caracteres")
         String password,
 
+        @Size(min = 10, message = "A chave do n8n deve ter no mínimo 10 caracteres")
+        String n8nKey,
+
         String mercadoPagoAccessToken,
 
         String webhookSecret

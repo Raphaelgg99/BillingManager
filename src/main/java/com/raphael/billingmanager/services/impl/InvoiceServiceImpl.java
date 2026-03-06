@@ -113,16 +113,16 @@ public class InvoiceServiceImpl implements InvoiceService {
     }
 
     @Override
-    public void processPaymentNotification(String idPagamentoMp, String clientId) {
+    public void processPaymentNotification(String paymentId, String clientId) {
 
         Client client = clientRepository.findById(clientId)
-                .orElseThrow(() -> new RuntimeException("Cliente não encontrado"));
+                .orElseThrow(() -> new RuntimeException("Client not found"));
 
         String tokenDoCliente = client.getMercadoPagoAccessToken();
 
         try {
             RestTemplate restTemplate = new RestTemplate();
-            String url = "https://api.mercadopago.com/v1/payments/" + idPagamentoMp;
+            String url = "https://api.mercadopago.com/v1/payments/" + paymentId;
 
             HttpHeaders headers = new HttpHeaders();
             headers.set("Authorization", "Bearer " + tokenDoCliente);
@@ -139,24 +139,15 @@ public class InvoiceServiceImpl implements InvoiceService {
                 }
             }
         } catch (Exception e) {
-            System.out.println("\n❌ ERRO FATAL AO VALIDAR PAGAMENTO: " + e.getMessage());
+            System.out.println("\n❌ FATAL ERROR WHILE VALIDATING PAYMENT: " + e.getMessage());
             e.printStackTrace();
         }
     }
 
     @Override
-    public List<Invoice> findExpiredInvoices(String id) {
-        Client client = clientRepository.findById(id)
-                .orElseThrow(() -> new RuntimeException("Client not found"));
-        String usuarioLogado = SecurityContextHolder.getContext().getAuthentication().getName();
-
-        if (!client.getEmail().equals(usuarioLogado)) {
-            throw new AccessDeniedException("Operação negada: Você não tem permissão para deletar esta conta.");
-        }
-
-        List<Invoice> expiredInvoices = repository.findByClient(client);
+    public List<Invoice> findExpiredInvoices() {
+        List<Invoice> expiredInvoices = repository.findByStatus(InvoiceStatus.EXPIRED);
         expiredInvoices.removeIf(invoice -> invoice.getNotificationCount() > 3);
-
         return expiredInvoices;
     }
 
@@ -197,7 +188,6 @@ public class InvoiceServiceImpl implements InvoiceService {
     @Override
     public Invoice renewInvoice(Invoice expiredInvoice) {
         Invoice newInvoice = new Invoice();
-        newInvoice = repository.save(newInvoice);
         newInvoice.setBuyerName(expiredInvoice.getBuyerName());
         newInvoice.setEmail(expiredInvoice.getEmail());
         newInvoice.setDescription(expiredInvoice.getDescription());
@@ -209,7 +199,7 @@ public class InvoiceServiceImpl implements InvoiceService {
         newInvoice.setNotificationCount(
                 expiredInvoice.getNotificationCount() + 1
         );
-
+        newInvoice = repository.save(newInvoice);
         String pixCopyPasteCode = service.generatePix(
                 newInvoice.getAmount(),
                 newInvoice.getDescription(),
@@ -228,7 +218,7 @@ public class InvoiceServiceImpl implements InvoiceService {
     @Override
     @Scheduled(fixedDelay = 300000) // Roda a cada 5 minutos
     public void checkPendingPayments() {
-        System.out.println("🔄 Iniciando varredura de faturas pendentes (Cinto e Suspensório)...");
+        System.out.println("\uD83D\uDD04 Starting scan of pending invoices...");
 
         List<Invoice> faturasPendentes = repository.findByStatus(InvoiceStatus.PENDING);
 
@@ -242,7 +232,7 @@ public class InvoiceServiceImpl implements InvoiceService {
             boolean estaPago = service.isPaymentApproved(invoice.getId(), tokenDoCliente);
 
             if (estaPago) {
-                System.out.println("✅ RECUPERADO NA VARREDURA! Fatura ID " + invoice.getId() + " estava paga.");
+                System.out.println("✅ RECOVERED IN SCAN: Invoice ID \" + invoice.getId() + \" was already paid.");
 
                 confirmPaymentWebhook(invoice.getId());
             }

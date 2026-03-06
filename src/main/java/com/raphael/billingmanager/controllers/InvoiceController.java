@@ -8,6 +8,7 @@ import io.swagger.v3.oas.annotations.responses.ApiResponse;
 import io.swagger.v3.oas.annotations.responses.ApiResponses;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
@@ -19,6 +20,9 @@ import java.util.Map;
 @RequestMapping("/invoices")
 @Tag(name = "Invoices", description = "Operations related to invoice management")
 public class InvoiceController {
+
+    @Value("${n8n.service.token}")
+    private String n8nKey;
 
     @Autowired
     private InvoiceService service;
@@ -46,7 +50,11 @@ public class InvoiceController {
             @ApiResponse(responseCode = "200", description = "Invoices updated successfully")
     })
     @PatchMapping
-    public ResponseEntity<List<Invoice>> notifyInvoices(@RequestBody List<Invoice> invoices) {
+    public ResponseEntity<List<Invoice>> notifyInvoices(@RequestBody List<Invoice> invoices, @RequestHeader(value = "X-System-Token",
+            required = false) String token){
+        if(!n8nKey.equals(token)){
+            return ResponseEntity.status(HttpStatus.FORBIDDEN).build();
+        }
         return ResponseEntity.ok(service.markInvoicesAsNotified(invoices));
     }
 
@@ -59,7 +67,12 @@ public class InvoiceController {
             @ApiResponse(responseCode = "404", description = "Invoice not found")
     })
     @PostMapping("/renew")
-    public ResponseEntity<Invoice> renewInvoice(@RequestBody Invoice expiredInvoice) {
+    public ResponseEntity<Invoice> renewInvoice(@RequestBody Invoice expiredInvoice, @RequestHeader(value = "X-System-Token",
+            required = false)
+    String token) {
+        if(!n8nKey.equals(token)){
+            return ResponseEntity.status(HttpStatus.FORBIDDEN).build();
+        }
         return ResponseEntity.ok(service.renewInvoice(expiredInvoice));
     }
 
@@ -85,9 +98,14 @@ public class InvoiceController {
     @ApiResponses(value = {
             @ApiResponse(responseCode = "200", description = "List of expired invoices returned")
     })
+
     @GetMapping("/expired")
-    public ResponseEntity<List<Invoice>> findExpiredInvoices(String id) {
-        List<Invoice> expiredInvoices = service.findExpiredInvoices(id);
+    public ResponseEntity<List<Invoice>> findExpiredInvoices(@RequestHeader(value = "X-System-Token", required = false)
+                                                                 String token) {
+        if(!n8nKey.equals(token)){
+            return ResponseEntity.status(HttpStatus.FORBIDDEN).build();
+        }
+        List<Invoice> expiredInvoices = service.findExpiredInvoices();
         return ResponseEntity.ok(expiredInvoices);
     }
 

@@ -32,13 +32,13 @@ public class LoginServiceImpl implements LoginService {
     @Transactional(readOnly = true)
     public Sessao logar(Login login) {
         Client client = repository.findByEmail(login.email())
-                .orElseThrow(() -> new RuntimeException("Credenciais inválidas"));
+                .orElseThrow(() -> new RuntimeException("Invalid credentials"));
 
         boolean passwordOk = encoder.matches(login.password(), client.getPassword());
         if (!passwordOk) {
-            throw new RuntimeException("Credenciais inválidas");
+            throw new RuntimeException("Invalid credentials");
         }
-        System.out.println("Roles associadas ao usuário: " + client.getRoles());
+        System.out.println("Roles associated with the user: " + client.getRoles());
 
         JWTObject jwtObject = new JWTObject();
         jwtObject.setIssuedAt(new Date(System.currentTimeMillis()));

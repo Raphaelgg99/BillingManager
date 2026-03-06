@@ -28,7 +28,7 @@ public class ClientServiceImpl implements ClientService {
     @Override
     public ClientResponse createClient(ClientRequest request) {
         if (repository.existsByEmail(request.email())) {
-            throw new IllegalArgumentException("Este e-mail já está cadastrado.");
+            throw new IllegalArgumentException("This email is already registered.");
         }
         Client newClient = new Client();
         newClient.setCompanyName(request.companyName());
@@ -37,14 +37,16 @@ public class ClientServiceImpl implements ClientService {
         newClient.setPassword(encoder.encode(request.password()));
         newClient.setRoles(Collections.singletonList("USER"));
 
-        // 3. Tratamento dos Campos Opcionais (Tokens)
-        // Se o usuário já mandou no cadastro, a gente salva. Se não, fica null.
         if (request.mercadoPagoAccessToken() != null && !request.mercadoPagoAccessToken().isBlank()) {
             newClient.setMercadoPagoAccessToken(request.mercadoPagoAccessToken());
         }
 
         if (request.webhookSecret() != null && !request.webhookSecret().isBlank()) {
             newClient.setWebhookSecret(request.webhookSecret());
+        }
+
+        if (request.n8nKey() != null && !request.n8nKey().isBlank()) {
+            newClient.setWebhookSecret(request.n8nKey());
         }
 
         Client savedClient = repository.save(newClient);
@@ -60,17 +62,17 @@ public class ClientServiceImpl implements ClientService {
     @Override
     public ClientResponse getClientById(String id) {
         Client client = repository.findById(id)
-                .orElseThrow(() -> new RuntimeException("Cliente não encontrado com ID: " + id));
+                .orElseThrow(() -> new RuntimeException("Client not found with ID: " + id));
 
         String usuarioLogado = SecurityContextHolder.getContext().getAuthentication().getName();
 
-        System.out.println("=== DEBUG GET ID ===");
-        System.out.println("Email do Banco: [" + client.getEmail() + "]");
-        System.out.println("Email do Token: [" + usuarioLogado + "]");
-        System.out.println("Iguais? " + client.getEmail().equals(usuarioLogado));
+        System.out.println("=== DEBUG - GET CLIENT BY ID ===");
+        System.out.println("Database Email: [\" + client.getEmail() + \"]");
+        System.out.println("Authenticated User Email (Token): [\" + usuarioLogado + \"]");
+        System.out.println("Emails Match? " + client.getEmail().equals(usuarioLogado));
 
         if (!client.getEmail().equals(usuarioLogado)) {
-            throw new AccessDeniedException("Operação negada: Você não tem permissão para deletar esta conta.");
+            throw new AccessDeniedException("Operation denied: You don't have permission to access this account.");
         }
 
         return new ClientResponse(
@@ -95,15 +97,15 @@ public class ClientServiceImpl implements ClientService {
     }
 
     @Override
-    @Transactional // Importante para garantir consistência no Update
+    @Transactional
     public ClientResponse updateClient(String id, ClientUpdateRequest request) {
         Client client = repository.findById(id)
-                .orElseThrow(() -> new RuntimeException("Cliente não encontrado"));
+                .orElseThrow(() -> new RuntimeException("Client not found"));
 
         String usuarioLogado = SecurityContextHolder.getContext().getAuthentication().getName();
 
         if (!client.getEmail().equals(usuarioLogado)) {
-            throw new AccessDeniedException("Operação negada: Você não tem permissão para deletar esta conta.");
+            throw new AccessDeniedException("Operation denied: You don't have permission to update this account.");
         }
 
         if (request.companyName() != null) {
@@ -117,7 +119,7 @@ public class ClientServiceImpl implements ClientService {
         if (request.email() != null && !request.email().isBlank()) {
             // Só reclama se o email existe E não é o email atual deste cliente
             if (!client.getEmail().equals(request.email()) && repository.existsByEmail(request.email())) {
-                throw new IllegalArgumentException("Este e-mail já está em uso por outro cliente.");
+                throw new IllegalArgumentException("This email is already in use by another client.");
             }
             client.setEmail(request.email());
         }
@@ -147,12 +149,12 @@ public class ClientServiceImpl implements ClientService {
     @Override
     public void deleteClient(String id) {
         Client client = repository.findById(id)
-                .orElseThrow(() -> new RuntimeException("Cliente não encontrado"));
+                .orElseThrow(() -> new RuntimeException("Client not found"));
 
         String usuarioLogado = SecurityContextHolder.getContext().getAuthentication().getName();
 
         if (!client.getEmail().equals(usuarioLogado)) {
-            throw new AccessDeniedException("Operação negada: Você não tem permissão para deletar esta conta.");
+            throw new AccessDeniedException("Operation denied: You don't have permission to delete this account.");
         }
         repository.delete(client);
     }

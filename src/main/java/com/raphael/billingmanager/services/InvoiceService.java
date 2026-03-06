@@ -13,7 +13,7 @@ public interface InvoiceService {
 
     void processPaymentNotification(String idPagamentoMp, String clientId);
 
-    List<Invoice> findExpiredInvoices(String id);
+    List<Invoice> findExpiredInvoices();
 
     List<Invoice> markInvoicesAsNotified(List<Invoice> invoices);
 

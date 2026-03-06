@@ -34,6 +34,9 @@ public class Client {
     @Column
     private String webhookSecret;
 
+    @Column
+    private String n8nKey;
+
     @ElementCollection(fetch = FetchType.EAGER)
     @CollectionTable(name = "tab_user_roles", joinColumns = @JoinColumn(name = "user_id"))
     @Column(name = "role_id")
